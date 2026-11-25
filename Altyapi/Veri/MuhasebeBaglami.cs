@@ -1217,6 +1217,7 @@ public class MuhasebeBaglami : DbContext
     // Hata türü ve asıl PostgreSQL hatası (InnerException) korunur: servislerdeki "benzersizlik ihlali" yakalamaları çalışır.
     private async Task<int> TabanaKaydetAsync(CancellationToken cancellationToken)
     {
+        TarihEtiketleriniDuzelt();
         try
         {
             return await base.SaveChangesAsync(cancellationToken);
@@ -1228,6 +1229,30 @@ public class MuhasebeBaglami : DbContext
         catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException pg && VeritabaniHataMesaji(pg) is { } mesaj)
         {
             throw new DbUpdateException(mesaj, pg, ex.Entries.Select(e => e.GetInfrastructure()).ToList());
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is not Npgsql.PostgresException)
+        {
+            // Ekranda İngilizce "An error occurred while saving the entity changes" yerine anlaşılır mesaj; ayrıntı iç hatada kalır (log).
+            throw new DbUpdateException("Kayıt veritabanına yazılamadı; hiçbir değişiklik kaydedilmedi. Bilgileri kontrol edip tekrar deneyin, sorun sürerse destek dosyası gönderin.",
+                ex.InnerException ?? ex, ex.Entries.Select(e => e.GetInfrastructure()).ToList());
+        }
+    }
+
+    // Tüm tarih sütunları "timestamp with time zone": PostgreSQL sürücüsü yalnız UTC etiketli tarihi kabul eder. Belge
+    // tarihleri yerel saatle (UTC etiketli) tutulur; ekrandan gelen etiketsiz/yerel tarih saati değiştirilmeden UTC
+    // olarak etiketlenir. Eskiden tek bir unutulmuş SpecifyKind (ör. çek vade tarihi) kaydı tümden düşürüyordu.
+    private void TarihEtiketleriniDuzelt()
+    {
+        foreach (var giris in ChangeTracker.Entries())
+        {
+            if (giris.State is not (EntityState.Added or EntityState.Modified)) continue;
+            foreach (var ozellik in giris.Properties)
+            {
+                // EF tarih eşitliğinde etiketi (Kind) dikkate almaz; CurrentValue ataması "değişmedi" sayılıp yok sayılır.
+                // Değer doğrudan nesneye yazılır; komut oluşturulurken nesnedeki değer okunur.
+                if (ozellik.CurrentValue is DateTime t && t.Kind != DateTimeKind.Utc && ozellik.Metadata.PropertyInfo is { CanWrite: true } pi)
+                    pi.SetValue(giris.Entity, DateTime.SpecifyKind(t, DateTimeKind.Utc));
+            }
         }
     }
 

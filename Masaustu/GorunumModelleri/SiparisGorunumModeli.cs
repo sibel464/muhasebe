@@ -94,11 +94,11 @@ public class SiparisGorunumModeli : TemelGorunumModeli
         if (!Duzenlenebilir) { Mesaj = "Bu sipariş düzenlenemez."; return; }
         try
         {
-            var sonuc = await _urunServisi.BarkodlaBulAsync(okunan);
-            if (sonuc == null || !sonuc.Urun.Aktif) { Mesaj = $"'{okunan}' barkodlu aktif ürün bulunamadı."; return; }
-            SeciliUrun = sonuc.Urun;
-            UrunEkle(sonuc.Miktar);
-            Mesaj = $"{sonuc.Urun.Ad} eklendi.";
+            var sonuc = await StokBarkodu.BulAsync(_urunServisi, okunan); // "3*barkod" çarpanını da tanır
+            if (sonuc is not { } bulunan || !bulunan.Urun.Aktif) { Mesaj = $"'{okunan}' barkodlu aktif ürün bulunamadı."; return; }
+            SeciliUrun = bulunan.Urun;
+            UrunEkle(bulunan.Miktar);
+            Mesaj = $"{bulunan.Urun.Ad} × {bulunan.Miktar:0.###} eklendi.";
         }
         catch (Exception ex) { Mesaj = "Barkod okunamadı: " + ex.Message; }
     }

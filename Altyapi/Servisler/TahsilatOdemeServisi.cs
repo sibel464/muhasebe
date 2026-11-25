@@ -67,7 +67,7 @@ public sealed class TahsilatOdemeServisi : ITahsilatOdemeServisi
                     Tur = cekTuru,
                     Durum = CekSenetDurumu.Portfoyde,
                     BelgeNo = talep.CekSenetNo?.Trim() ?? string.Empty,
-                    VadeTarihi = talep.VadeTarihi ?? tarih.AddDays(30),
+                    VadeTarihi = talep.VadeTarihi is { } vade ? DateTime.SpecifyKind(vade, DateTimeKind.Utc) : tarih.AddDays(30),
                     DuzenlemeTarihi = tarih,
                     Tutar = talep.Tutar,
                     CariKartId = cari.Id,
