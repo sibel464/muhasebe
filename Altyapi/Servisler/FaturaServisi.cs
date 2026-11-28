@@ -490,6 +490,21 @@ public class FaturaServisi : IFaturaServisi
                 .Where(h => h.IlgiliBelgeId == fatura.Id && h.BelgeNo == fatura.FaturaNo)
                 .ToListAsync();
 
+            // Bu faturaya yapılmış belge kapamaları çözülür: faturayı kapatan tahsilat/ödeme serbest kalır ve carinin
+            // alacağı/borcu olarak açık belge listesinde yeniden görünür (yoksa para "kapalı" sayılıp kaybolurdu).
+            var faturaHareketIdleri = cariHareketler.Select(h => h.Id).ToList();
+            var kapamalar = await _baglam.BelgeKapamalar
+                .Where(k => !k.Silindi && (faturaHareketIdleri.Contains(k.FaturaCariHareketId) || faturaHareketIdleri.Contains(k.OdenenCariHareketId)))
+                .ToListAsync();
+            foreach (var kapama in kapamalar)
+            {
+                foreach (var hid in new[] { kapama.FaturaCariHareketId, kapama.OdenenCariHareketId })
+                    if (await _baglam.CariHareketler.FindAsync(hid) is CariHareket h)
+                        h.KapaliTutar = Math.Max(0, h.KapaliTutar - kapama.KapananTutar);
+                kapama.Silindi = true;
+                kapama.SilinmeTarihi = DateTime.UtcNow;
+            }
+
             var sirketId = fatura.SirketId ?? throw new InvalidOperationException("Faturanın şirket bağlantısı bulunamadı.");
             var kaynakFis = await _baglam.YevmiyeFisleri
                 .Include(x => x.Satirlar)
@@ -543,7 +558,16 @@ public class FaturaServisi : IFaturaServisi
                             .SetProperty(s => s.MevcutMiktar, s => s.MevcutMiktar + yon * hareket.Miktar)
                             .SetProperty(s => s.GuncellemeTarihi, DateTime.UtcNow));
                     if (etkilenen != 1)
-                        throw new InvalidOperationException("İptal işleminde özgün stok alanı güvenli biçimde güncellenemedi.");
+                    {
+                        var urun = await _baglam.Urunler.AsNoTracking().Where(u => u.Id == hareket.UrunId).Select(u => u.Ad).FirstOrDefaultAsync();
+                        var depodaki = await _baglam.UrunLokasyonStoklari.AsNoTracking()
+                            .Where(s => s.UrunId == hareket.UrunId && s.DepoId == hareket.DepoId.Value).Select(s => (decimal?)s.MevcutMiktar).FirstOrDefaultAsync();
+                        throw new InvalidOperationException(yon < 0
+                            ? $"Fatura iptal edilemiyor: '{urun}' ürününden bu faturayla {hareket.Miktar:0.##} giriş yapılmış, depoda şu an {depodaki ?? 0:0.##} kaldı " +
+                              "(geri kalanı satılmış ya da çıkmış). İptal stoğu eksiye düşürürdü. Elinizdeki malı tedarikçiye geri verecekseniz " +
+                              "iptal yerine \"Alış İadesi\" faturası kesin; tutar yanlışsa faturayı iptal etmeden önce satışları düzeltin."
+                            : $"Fatura iptal edilemiyor: '{urun}' ürününün depo stoğu güncellenemedi. Listeyi yenileyip tekrar deneyin.");
+                    }
                     // Ürün kartındaki toplam stok, aşağıdaki ters stok hareketinden MuhasebeBaglami tarafından güncellenir.
                 }
 

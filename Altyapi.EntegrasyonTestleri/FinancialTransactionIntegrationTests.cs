@@ -31,8 +31,8 @@ public sealed class FinancialTransactionIntegrationTests
         var fis = await service.CreateFromInvoiceAsync(invoice.Id);
 
         Assert.Equal(YevmiyeDurumu.Onaylandi, fis.Durum);
-        Assert.Single(await context.CariHareketler.Where(x => x.IlgiliBelgeId == invoice.Id).ToListAsync());
-        Assert.Single(await context.StokHareketleri.Where(x => x.IlgiliBelgeId == invoice.Id).ToListAsync());
+        Assert.Single(await context.CariHareketler.Where(x => x.IlgiliBelgeId == invoice.Id && x.BelgeNo == invoice.FaturaNo).ToListAsync());
+        Assert.Single(await context.StokHareketleri.Where(x => x.IlgiliBelgeId == invoice.Id && x.BelgeNo == invoice.FaturaNo).ToListAsync());
         Assert.Equal(fis.Satirlar.Sum(x => x.Borc), fis.Satirlar.Sum(x => x.Alacak));
         var hesapKodlari = await context.HesapPlanlari.ToDictionaryAsync(x => x.Id, x => x.HesapKodu);
         Assert.Contains(fis.Satirlar, x => hesapKodlari[x.HesapId] == ilkHesap && (x.Borc == ilkTutar || x.Alacak == ilkTutar));
@@ -196,6 +196,74 @@ public sealed class FinancialTransactionIntegrationTests
         Assert.Empty(await verify.YevmiyeFisleri.Where(x => x.BelgeId == invoice.Id).ToListAsync());
     }
 
+    [Fact]
+    public async Task Pesin_odenen_ve_belgesiz_tahsil_edilen_fatura_acik_belge_listesinde_gorunmez()
+    {
+        var fatura = await SeedAndCreateInvoiceAsync(FaturaTuru.Satis, 20);
+        await using var context = new MuhasebeBaglami(_fixture.Options);
+        await new FinancialTransactionService(context, new AuthorizedUserService()).CreateFromInvoiceAsync(fatura.Id);
+        var t = DateTime.UtcNow;
+        // Peşin faturanın kendi tahsilatı (aynı belge numarası) ve belge seçilmeden alınan bir çek tahsilatı.
+        context.CariHareketler.AddRange(
+            new CariHareket { CariKartId = fatura.CariKartId, Tarih = t, BelgeNo = fatura.FaturaNo, IlgiliBelgeId = fatura.Id, HareketTuru = CariHareketTuru.Tahsilat, Alacak = 12000, Aciklama = "Fatura tahsilatı (Nakit)" },
+            new CariHareket { CariKartId = fatura.CariKartId, Tarih = t.AddDays(1), BelgeNo = "SAT-2", IlgiliBelgeId = -1, HareketTuru = CariHareketTuru.SatisFaturasi, Borc = 1320, Aciklama = "İkinci fatura" },
+            new CariHareket { CariKartId = fatura.CariKartId, Tarih = t.AddDays(2), HareketTuru = CariHareketTuru.Tahsilat, Alacak = 1000, Aciklama = "Tahsilat - Çek" },
+            new CariHareket { CariKartId = fatura.CariKartId, Tarih = t.AddDays(3), BelgeNo = "SAT-3", IlgiliBelgeId = -2, HareketTuru = CariHareketTuru.SatisFaturasi, Borc = 500, Aciklama = "Üçüncü fatura" });
+        await context.SaveChangesAsync();
+
+        var acik = await new BelgeKapamaServisi(context, new AuthorizedUserService()).AcikBelgeleriGetirAsync(fatura.CariKartId);
+
+        // Bakiye 820: peşin fatura kapalı, çek en eski açık faturayı (SAT-2) düşer, SAT-3 tamamen açık.
+        Assert.DoesNotContain(acik, b => b.BelgeNo == fatura.FaturaNo);
+        Assert.Equal(320m, acik.Single(b => b.BelgeNo == "SAT-2").AcikTutar);
+        Assert.Equal(500m, acik.Single(b => b.BelgeNo == "SAT-3").AcikTutar);
+        Assert.DoesNotContain(acik, b => !b.BorcMu);
+        Assert.Equal(820m, acik.Sum(b => b.AcikTutar));
+    }
+
+    [Fact]
+    public async Task Iptal_edilen_faturayi_kapatan_tahsilat_serbest_kalir_ve_alacak_olarak_gorunur()
+    {
+        var fatura = await SeedAndCreateInvoiceAsync(FaturaTuru.Satis, 20);
+        await using var context = new MuhasebeBaglami(_fixture.Options);
+        await new FinancialTransactionService(context, new AuthorizedUserService()).CreateFromInvoiceAsync(fatura.Id);
+        var faturaHareketi = await context.CariHareketler.SingleAsync(x => x.IlgiliBelgeId == fatura.Id && x.BelgeNo == fatura.FaturaNo);
+        var tahsilat = new CariHareket { CariKartId = fatura.CariKartId, Tarih = DateTime.UtcNow, HareketTuru = CariHareketTuru.Tahsilat, Alacak = 200, KapaliTutar = 200, Aciklama = "Kısmi tahsilat" };
+        context.CariHareketler.Add(tahsilat);
+        await context.SaveChangesAsync();
+        faturaHareketi.KapaliTutar = 200;
+        context.BelgeKapamalar.Add(new EtkiAlani.Modeller.Finans.BelgeKapama { OdenenCariHareketId = tahsilat.Id, FaturaCariHareketId = faturaHareketi.Id, KapananTutar = 200, KapamaTarihi = DateTime.UtcNow });
+        await context.SaveChangesAsync();
+
+        await new FaturaServisi(context, new AuthorizedUserService()).IptalEtAsync(fatura.Id, "Yanlış müşteri");
+
+        await using var kontrol = new MuhasebeBaglami(_fixture.Options);
+        Assert.Equal(0m, (await kontrol.CariHareketler.SingleAsync(x => x.Id == tahsilat.Id)).KapaliTutar);
+        Assert.False(await kontrol.BelgeKapamalar.AnyAsync(k => k.OdenenCariHareketId == tahsilat.Id && !k.Silindi));
+        var acik = await new BelgeKapamaServisi(kontrol, new AuthorizedUserService()).AcikBelgeleriGetirAsync(fatura.CariKartId);
+        var alacak = Assert.Single(acik);
+        Assert.Equal(tahsilat.Id, alacak.CariHareketId);
+        Assert.False(alacak.BorcMu);
+        Assert.Equal(200m, alacak.AcikTutar);
+    }
+
+    [Fact]
+    public async Task Mali_satilmis_alis_faturasi_iptal_edilirken_anlasilir_mesaj_verir()
+    {
+        var fatura = await SeedAndCreateInvoiceAsync(FaturaTuru.Alis, 20, miktar: 10);
+        await using var context = new MuhasebeBaglami(_fixture.Options);
+        await new FinancialTransactionService(context, new AuthorizedUserService()).CreateFromInvoiceAsync(fatura.Id);
+        var urunId = (await context.FaturaKalemleri.FirstAsync(x => x.FaturaId == fatura.Id)).UrunId;
+        // Alınan 10 adedin 8'i satılmış: depoda 2 kaldı.
+        await context.UrunLokasyonStoklari.Where(s => s.UrunId == urunId).ExecuteUpdateAsync(s => s.SetProperty(x => x.MevcutMiktar, 2m));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => new FaturaServisi(context, new AuthorizedUserService()).IptalEtAsync(fatura.Id));
+        Assert.Contains("Test Ürün", ex.Message);
+        Assert.Contains("Alış İadesi", ex.Message);
+        await using var kontrol = new MuhasebeBaglami(_fixture.Options);
+        Assert.Equal(BelgeDurumu.Onaylandi, (await kontrol.Faturalar.SingleAsync(x => x.Id == fatura.Id)).Durum);
+    }
+
     private async Task<Fatura> SeedAndCreateInvoiceAsync(FaturaTuru tur, decimal kdv, decimal miktar = 1)
     {
         _fixture.RequireDatabase();
@@ -238,7 +306,7 @@ public sealed class FinancialTransactionIntegrationTests
         private readonly bool _authorized;
         public AuthorizedUserService(bool authorized = true) => _authorized = authorized;
         public Kullanici? AktifKullanici => _authorized ? new Kullanici { Yetkiler = AktifYetkiler } : null;
-        public KullaniciYetkileri? AktifYetkiler => _authorized ? new KullaniciYetkileri { FaturaOnayla = true, FaturaIptal = true } : null;
+        public KullaniciYetkileri? AktifYetkiler => _authorized ? new KullaniciYetkileri { FaturaOnayla = true, FaturaIptal = true, CariGoruntule = true, TahsilatYap = true } : null;
         public Task<bool> GirisYapAsync(string a, string b, CancellationToken c = default) => Task.FromResult(false);
         public void CikisYap() { }
         public bool YetkiliMi(Func<KullaniciYetkileri, bool> sorgu) => AktifYetkiler is not null && sorgu(AktifYetkiler);

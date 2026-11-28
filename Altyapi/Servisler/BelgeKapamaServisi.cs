@@ -1,5 +1,6 @@
 using Altyapi.Veri;
 using EtkiAlani.Modeller.Finans;
+using EtkiAlani.Modeller.Cari;
 using Microsoft.EntityFrameworkCore;
 using Uygulama.Arayuzler;
 
@@ -22,28 +23,67 @@ public sealed class BelgeKapamaServisi : IBelgeKapamaServisi
     public async Task<IReadOnlyList<AcikBelge>> AcikBelgeleriGetirAsync(int cariKartId)
     {
         Oturum.YetkiKontrolEt(y => y.CariGoruntule || y.TahsilatYap || y.OdemeYap, "Açık belgeleri görüntüleme");
-        var hareketler = await _baglam.CariHareketler
+        var hareketler = await _baglam.CariHareketler.AsNoTracking()
             .Where(c => c.CariKartId == cariKartId && !c.Silindi)
+            .OrderBy(c => c.Tarih).ThenBy(c => c.Id)
             .ToListAsync();
-
-        var acikBelgeler = new List<AcikBelge>();
 
         // İptal edilen fatura ile "-IPTAL" ters kaydı birbirini götürür; ikisi de kapatılacak belge değildir.
         var iptalNolari = hareketler.Where(c => c.BelgeNo?.EndsWith("-IPTAL", StringComparison.Ordinal) == true)
             .Select(c => c.BelgeNo![..^"-IPTAL".Length]).ToHashSet();
+        bool Haric(CariHareket c) => c.BelgeNo != null && (iptalNolari.Contains(c.BelgeNo) || c.BelgeNo.EndsWith("-IPTAL", StringComparison.Ordinal));
 
-        foreach (var c in hareketler)
+        var dahil = hareketler.Where(c => !Haric(c)).ToList();
+        var haricIdler = hareketler.Where(Haric).Select(c => c.Id).ToHashSet();
+        var acik = dahil.ToDictionary(c => c.Id, c => (c.Borc > 0 ? c.Borc : c.Alacak) - c.KapaliTutar);
+
+        // İptal edilmiş belgeye yapılmış kapama, ödemeyi bağlamaz: tahsil edilen para carinin alacağı olarak açık kalır.
+        if (haricIdler.Count > 0)
         {
-            if (c.BelgeNo != null && (iptalNolari.Contains(c.BelgeNo) || c.BelgeNo.EndsWith("-IPTAL", StringComparison.Ordinal)))
-                continue;
-            var toplamTutar = c.Borc > 0 ? c.Borc : c.Alacak;
-            var acikTutar = toplamTutar - c.KapaliTutar;
-            var dovizAcik = (c.DovizBorc > 0 ? c.DovizBorc : c.DovizAlacak) - c.KapaliDovizTutar;
-
-            if (acikTutar > 0)
+            var idler = hareketler.Select(c => c.Id).ToList();
+            var kapamalar = await _baglam.BelgeKapamalar.AsNoTracking()
+                .Where(k => !k.Silindi && (idler.Contains(k.FaturaCariHareketId) || idler.Contains(k.OdenenCariHareketId)))
+                .Select(k => new { k.FaturaCariHareketId, k.OdenenCariHareketId, k.KapananTutar }).ToListAsync();
+            foreach (var k in kapamalar)
             {
-                acikBelgeler.Add(new AcikBelge(c.Id, c.Tarih, c.Aciklama, c.BelgeNo, toplamTutar, acikTutar, dovizAcik, c.Borc > 0));
+                if (haricIdler.Contains(k.FaturaCariHareketId) && acik.ContainsKey(k.OdenenCariHareketId)) acik[k.OdenenCariHareketId] += k.KapananTutar;
+                else if (haricIdler.Contains(k.OdenenCariHareketId) && acik.ContainsKey(k.FaturaCariHareketId)) acik[k.FaturaCariHareketId] += k.KapananTutar;
             }
+        }
+
+        // Belgeyle eşleştirilmeden kaydedilmiş karşı kayıtlar (peşin faturanın kendi tahsilatı, belge seçilmeden alınan
+        // tahsilat/çek) açık belge listesinde de düşülür; yoksa ödenmiş fatura "açık" görünür, listenin toplamı cari bakiyesini
+        // tutmaz ve kullanıcı ödenmiş faturayı yeniden kapatmaya çalışır. Önce aynı belgenin kendi ödemesi, sonra en eski
+        // borç en eski alacakla (yaşlandırma raporuyla aynı sıra) mahsup edilir.
+        var borclar = dahil.Where(c => c.Borc > 0).ToList();
+        var alacaklar = dahil.Where(c => c.Borc <= 0).ToList();
+        void Mahsup(CariHareket x, CariHareket y)
+        {
+            var tutar = Math.Min(acik[x.Id], acik[y.Id]);
+            if (tutar <= 0) return;
+            acik[x.Id] -= tutar; acik[y.Id] -= tutar;
+        }
+        foreach (var o in alacaklar.Concat(borclar).Where(c => c.BelgeNo != null && (c.HareketTuru is CariHareketTuru.Tahsilat or CariHareketTuru.Odeme)))
+            foreach (var belge in (o.Borc > 0 ? alacaklar : borclar).Where(c => c.BelgeNo == o.BelgeNo && c.IlgiliBelgeId == o.IlgiliBelgeId && c.Id != o.Id))
+                Mahsup(o, belge);
+        int i = 0, j = 0;
+        while (i < borclar.Count && j < alacaklar.Count)
+        {
+            if (acik[borclar[i].Id] <= 0) { i++; continue; }
+            if (acik[alacaklar[j].Id] <= 0) { j++; continue; }
+            Mahsup(borclar[i], alacaklar[j]);
+        }
+
+        var acikBelgeler = new List<AcikBelge>();
+        foreach (var c in dahil)
+        {
+            var toplamTutar = c.Borc > 0 ? c.Borc : c.Alacak;
+            var acikTutar = acik[c.Id];
+            if (acikTutar <= 0) continue;
+            var hamAcik = toplamTutar - c.KapaliTutar;
+            var dovizAcik = (c.DovizBorc > 0 ? c.DovizBorc : c.DovizAlacak) - c.KapaliDovizTutar;
+            if (hamAcik > 0 && acikTutar < hamAcik) dovizAcik = Math.Round(dovizAcik * acikTutar / hamAcik, 2);
+            acikBelgeler.Add(new AcikBelge(c.Id, c.Tarih, c.Aciklama, c.BelgeNo, toplamTutar, acikTutar, dovizAcik, c.Borc > 0));
         }
 
         return acikBelgeler.OrderBy(x => x.Tarih).ToList();

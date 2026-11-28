@@ -222,6 +222,7 @@
 <h3 id="fatura-liste">Fatura listesi, yazdırma ve iptal</h3>
 <p><span class="yol">Fatura Listesi</span> ekranında arama ve tür/durum süzgeci vardır. Her satırdaki simgeler: 🖨️ yazdır/PDF, 👁️ detay, 📨 e-Belge, ✓ onayla, ✕ iptal. (Simgenin üzerine gelince ne yaptığı yazar.)</p>
 <p><b>İptal</b> ettiğinizde cari borç/alacağı, stok ve muhasebe kaydı ters kayıtla geri alınır; peşin ödenmiş faturada kasadan/bankadan iade kaydı oluşur. İptal nedeni sorulur ve kayda geçer. Fatura silinmez, "İptal" durumunda listede kalır.</p>
+<p>İptal edilen faturaya karşı alınmış bir tahsilat varsa (ör. faturanın bir kısmı ödenmişse) o para kaybolmaz: carinin alacağı olarak açık kalır, sonraki faturadan düşülür ya da müşteriye iade edilir. Malı satılmış bir alış faturası iptal edilemez, çünkü iptal stoğu eksiye düşürürdü. Program hangi üründen depoda ne kaldığını yazar. Elinizde kalan malı tedarikçiye geri veriyorsanız iptal yerine <b>Alış İadesi</b> faturası kesin.</p>
 <p><b>İade faturası:</b> <span class="yol">Fatura Kes</span> ekranının üstünde <b>↩ Satış İadesi</b> (müşterinin geri getirdiği mal: stok geri girer, müşterinin borcu azalır) ve <b>↪ Alış İadesi</b> (tedarikçiye geri gönderilen mal: stok düşer, tedarikçiye borcunuz azalır) seçenekleri vardır. "İade Edilen Fatura No" kutusuna asıl faturanın numarasını yazın (e-Fatura/e-Arşiv iadesinde gereklidir). Satış iadeleri muhasebede 610 Satıştan İadeler hesabına yazılır ve gelir tablosunda "Satış İndirimleri" satırında görünür.</p>
 <p><b>Kısmi tahsilat:</b> Tahsilat/Ödeme ekranında önce tutarı yazıp sonra kapatılacak faturayı seçerseniz yazdığınız tutar korunur ve fatura o kadarı kapanır. Tutarı boş bırakıp faturayı seçerseniz faturanın açık tutarı kendiliğinden gelir.</p>
 <div class="dikkat">GİB'e gönderilmiş bir e-Fatura/e-Arşiv programdan doğrudan iptal edilemez. Bkz. <a href="#efatura-durum">e-belge iptali</a>.</div>
@@ -313,7 +314,7 @@
 <h2 id="tahsilat">8. Tahsilat, ödeme, çek ve senet</h2>
 <ul>
   <li><span class="yol">Tahsilat</span> (müşteriden para alma) ve <span class="yol">Ödeme</span> (tedarikçiye ödeme) ekranlarında cariyi seçin, yöntemi belirleyin: nakit (kasa), havale/EFT (banka), kredi kartı (POS), çek ya da senet.</li>
-  <li><b>Açık belgeler</b> listesinden ödemenin hangi faturaları kapattığını seçebilirsiniz. Seçmezseniz ödeme carinin genel bakiyesinden düşülür; vade ve yaşlandırma raporlarında en eski faturadan başlanarak kapanmış sayılır.</li>
+  <li><b>Açık belgeler</b> listesinden ödemenin hangi faturaları kapattığını seçebilirsiniz. Seçmezseniz ödeme carinin genel bakiyesinden düşülür; vade ve yaşlandırma raporlarında en eski faturadan başlanarak kapanmış sayılır. Açık belgeler listesi de aynı hesabı yapar: peşin ödenmiş faturalar ve belge seçilmeden alınmış ödemelerle kapanan faturalar listede görünmez, listedeki açık tutarların toplamı carinin bakiyesine eşittir.</li>
   <li><span class="yol">Çek ve Senetler</span>: alınan/verilen çek ve senetlerin portföyü. Durum değişiklikleri (tahsil, ciro, karşılıksız, iade vb.) buradan yapılır ve muhasebeye işlenir. Durum penceresinde yalnız o belge için geçerli işlemler listelenir; bankaya tahsile verilmiş çek tahsil edilirken para varsayılan olarak banka hesabına girer.</li>
   <li>Yanlış bir tahsilat/ödeme <span class="yol">Finans Merkezi</span>'nden iptal edilir; ters kayıt oluşur, silinmez.</li>
 </ul>
