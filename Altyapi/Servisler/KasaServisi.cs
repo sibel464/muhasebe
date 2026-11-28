@@ -676,8 +676,12 @@ public class KasaServisi : IKasaServisi
         kasa.Bakiye = 0;
         kasa.AktifMi = true;
         kasa.OlusturmaTarihi = DateTime.UtcNow;
+        await using var islem = _baglam.Database.CurrentTransaction == null ? await _baglam.Database.BeginTransactionAsync() : null;
+        kasa.MuhasebeKodu = await FinansMuhasebeKaydi.KartAltHesabiHazirlaAsync(_baglam, _baglam.SirketIdCoz(kasa.SirketId), kasa.MuhasebeKodu,
+            kasa.MuhasebeKodu == "100.01.001", await _baglam.Kasalar.IgnoreQueryFilters().Select(k => k.MuhasebeKodu).ToListAsync(), kasa.Ad, kasa.ParaBirimi);
         _baglam.Kasalar.Add(kasa);
         await _baglam.SaveChangesAsync();
+        if (islem != null) await islem.CommitAsync();
         return kasa;
     }
 

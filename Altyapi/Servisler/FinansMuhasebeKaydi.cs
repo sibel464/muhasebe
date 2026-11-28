@@ -376,6 +376,54 @@ public static class FinansMuhasebeKaydi
         }
     }
 
+    // Yeni kasa / banka kartı için muhasebede kendi alt hesabı: önerilen (varsayılan) kod başka bir karta ayrılmışsa ya da
+    // hesap planında başka adla varsa aynı grupta sıradaki boş numara verilir; kod hesap planında yoksa ara grup dahil açılır.
+    // Böylece her banka / kasa mizanda ayrı satırda izlenir (önceden hepsi tek 100 / 102 hesabında toplanıyordu).
+    public static async Task<string> KartAltHesabiHazirlaAsync(MuhasebeBaglami baglam, Guid sirketId, string kod, bool varsayilanKod,
+        IEnumerable<string?> digerKartKodlari, string kartAdi, string paraBirimi)
+    {
+        var kullanilan = digerKartKodlari.Where(k => !string.IsNullOrWhiteSpace(k)).Select(k => k!.Trim()).ToHashSet();
+        var parcalar = kod.Split('.');
+        if (varsayilanKod && parcalar.Length == 3 && parcalar[2].All(char.IsDigit))
+        {
+            var grup = $"{parcalar[0]}.{parcalar[1]}.";
+            var plandakiler = await baglam.HesapPlanlari.IgnoreQueryFilters().Where(h => h.SirketId == sirketId && h.HesapKodu.StartsWith(grup))
+                .Select(h => h.HesapKodu).ToListAsync();
+            var dolu = plandakiler.Concat(kullanilan).Where(k => k.StartsWith(grup, StringComparison.Ordinal))
+                .Select(k => int.TryParse(k[grup.Length..], out var n) ? n : 0).ToHashSet();
+            var no = int.Parse(parcalar[2]);
+            while (dolu.Contains(no)) no++;
+            kod = $"{grup}{no.ToString().PadLeft(parcalar[2].Length, '0')}";
+        }
+
+        if (await baglam.HesapPlanlari.IgnoreQueryFilters().AnyAsync(h => h.SirketId == sirketId && h.HesapKodu == kod))
+            return kod;
+
+        var anaKod = kod.Split('.')[0];
+        var ustId = await HesapGetirVeyaOlusturAsync(baglam, sirketId, anaKod);
+        var ana = await baglam.HesapPlanlari.AsNoTracking().FirstAsync(h => h.Id == ustId);
+        var yol = anaKod;
+        var kodParcalari = kod.Split('.');
+        for (var i = 1; i < kodParcalari.Length; i++)
+        {
+            yol += "." + kodParcalari[i];
+            var son = i == kodParcalari.Length - 1;
+            var mevcut = await baglam.HesapPlanlari.IgnoreQueryFilters().FirstOrDefaultAsync(h => h.SirketId == sirketId && h.HesapKodu == yol);
+            if (mevcut != null) { ustId = mevcut.Id; continue; }
+            var yeni = new HesapPlani
+            {
+                SirketId = sirketId, HesapKodu = yol, HesapAdi = son ? kartAdi : ana.HesapAdi, Tip = ana.Tip, BakiyeYonu = ana.BakiyeYonu,
+                Seviye = i + 3, ParaBirimiKodu = son && !string.IsNullOrWhiteSpace(paraBirimi) ? paraBirimi : "TRY", SistemHesabi = false,
+                Aciklama = son ? "Kasa / banka kartı için otomatik açıldı" : "Alt hesap grubu", UstHesapId = ustId, AktifMi = true,
+                OlusturmaTarihi = DateTime.UtcNow
+            };
+            baglam.HesapPlanlari.Add(yeni);
+            await baglam.SaveChangesAsync();
+            ustId = yeni.Id;
+        }
+        return kod;
+    }
+
     public static async Task<int> HesapGetirVeyaOlusturAsync(MuhasebeBaglami baglam, Guid sirketId, string hesapKodu)
     {
         var hesap = await baglam.HesapPlanlari.IgnoreQueryFilters()

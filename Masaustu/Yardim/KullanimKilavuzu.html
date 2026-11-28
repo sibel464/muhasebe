@@ -335,6 +335,7 @@
 </ul>
 <h3 id="dovizli-hesap">Dövizli kasa ve banka hesabı</h3>
 <ul>
+  <li>Yeni açılan her kasa ve banka hesabı için muhasebede kendi alt hesabı açılır (ör. <code>102.01.002 Ziraat USD</code>, <code>100.01.002 Şube Kasası</code>). Böylece mizan ve muavinde her banka/kasa ayrı izlenir. Kullanılacak kod kayıt sonrası ekranda yazar. Bu özellikten önce açılmış hesapların kayıtları ana hesapta (100 / 102) kalır.</li>
   <li>Kasa açarken <b>Para Birimi</b> olarak USD, EUR veya GBP seçebilirsiniz. Dövizli banka hesabı için hesap türü <b>Vadesiz Döviz</b> olmalıdır (para birimini seçince tür kendiliğinden ayarlanır).</li>
   <li>Dövizli hesapta tutarı <b>hesabın para biriminde</b> yazarsınız (ör. 500 USD). Altta çıkan <b>Kur</b> kutusuna günün kuru kendiliğinden gelir (TCMB kuru alınmışsa); gerekirse değiştirin. Program TL karşılığını gösterir ve muhasebeye TL olarak işler.</li>
   <li>Tahsilat/Ödeme ekranında dövizli kasa ya da banka hesabı seçerseniz <b>Döviz Tutarı</b> ve <b>Kur</b> alanları açılır; cari hesaba TL karşılığı işlenir.</li>

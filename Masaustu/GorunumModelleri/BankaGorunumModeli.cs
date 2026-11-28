@@ -709,7 +709,7 @@ public class BankaGorunumModeli : TemelGorunumModeli
             };
 
             await _bankaServisi.BankaHesabiEkleAsync(h);
-            BasariMesaji = $"✅ Yeni banka hesabı eklendi: {h.Ad}";
+            BasariMesaji = $"✅ Yeni banka hesabı eklendi: {h.Ad} (muhasebe hesabı {h.MuhasebeKodu})";
 
             YeniKod = string.Empty;
             YeniAd = string.Empty;

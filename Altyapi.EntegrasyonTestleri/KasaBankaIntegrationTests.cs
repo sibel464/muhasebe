@@ -112,6 +112,36 @@ public class KasaBankaIntegrationTests
     }
 
     [Fact]
+    public async Task Yeni_banka_ve_kasa_kartlari_muhasebede_kendi_alt_hesabini_acar_ve_hareketler_oraya_yazilir()
+    {
+        _fixture.RequireDatabase();
+        await using var db = new MuhasebeBaglami(_fixture.Options);
+        var (sirket, cari) = await SeedSirketVeCariAsync(db);
+        var oturum = StabilizasyonTestOturumu.Olustur();
+        var banka = new BankaServisi(db, oturum);
+        var kasaServisi = new KasaServisi(db, oturum);
+        var k = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
+
+        var tl = await banka.BankaHesabiEkleAsync(new BankaHesabi { SirketId = sirket.Id, Kod = "TL" + k, Ad = "Ziraat TL", HesapTuru = BankaHesapTuru.VadesizTL, Iban = RastgeleIban(), MuhasebeKodu = BankaServisi.VarsayilanMuhasebeKodu(BankaHesapTuru.VadesizTL) });
+        var usd = await banka.BankaHesabiEkleAsync(new BankaHesabi { SirketId = sirket.Id, Kod = "US" + k, Ad = "Ziraat USD", HesapTuru = BankaHesapTuru.VadesizDoviz, ParaBirimi = "USD", Iban = RastgeleIban(), MuhasebeKodu = BankaServisi.VarsayilanMuhasebeKodu(BankaHesapTuru.VadesizDoviz) });
+        var ikinciKasa = await kasaServisi.KasaEkleAsync(new Kasa { SirketId = sirket.Id, Kod = "KS" + k, Ad = "Şube Kasası" });
+
+        Assert.NotEqual(tl.MuhasebeKodu, usd.MuhasebeKodu);
+        Assert.StartsWith("102.01.", tl.MuhasebeKodu);
+        Assert.StartsWith("100.01.", ikinciKasa.MuhasebeKodu);
+        var plan = await db.HesapPlanlari.AsNoTracking().Where(h => h.SirketId == sirket.Id).ToListAsync();
+        Assert.Equal("Ziraat TL", plan.Single(h => h.HesapKodu == tl.MuhasebeKodu).HesapAdi);
+        var usdHesap = plan.Single(h => h.HesapKodu == usd.MuhasebeKodu);
+        Assert.Equal("USD", usdHesap.ParaBirimiKodu);
+        Assert.Equal(plan.Single(h => h.HesapKodu == "102.01").Id, usdHesap.UstHesapId);
+        Assert.Equal("Şube Kasası", plan.Single(h => h.HesapKodu == ikinciKasa.MuhasebeKodu).HesapAdi);
+
+        await banka.HesabaTahsilatEkleAsync(tl.Id, cari.Id, 750m, "Havale");
+        var satir = await db.YevmiyeSatirlari.Include(x => x.Hesap).Where(x => x.Fis!.SirketId == sirket.Id && x.Borc == 750m).SingleAsync();
+        Assert.Equal(tl.MuhasebeKodu, satir.Hesap!.HesapKodu);
+    }
+
+    [Fact]
     public async Task Bos_kasadan_odeme_ve_virman_yapilamaz()
     {
         _fixture.RequireDatabase();

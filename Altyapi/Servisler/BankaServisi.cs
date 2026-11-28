@@ -725,8 +725,14 @@ public class BankaServisi : IBankaServisi
         hesap.BlokeBakiye = 0;
         hesap.AktifMi = true;
         hesap.OlusturmaTarihi = DateTime.UtcNow;
+        await using var islem = _baglam.Database.CurrentTransaction == null ? await _baglam.Database.BeginTransactionAsync() : null;
+        var sirketId = _baglam.SirketIdCoz(hesap.SirketId);
+        hesap.MuhasebeKodu = await FinansMuhasebeKaydi.KartAltHesabiHazirlaAsync(_baglam, sirketId, hesap.MuhasebeKodu,
+            hesap.MuhasebeKodu == VarsayilanMuhasebeKodu(hesap.HesapTuru),
+            await _baglam.BankaHesaplari.IgnoreQueryFilters().Select(b => b.MuhasebeKodu).ToListAsync(), hesap.Ad, hesap.ParaBirimi);
         _baglam.BankaHesaplari.Add(hesap);
         await _baglam.SaveChangesAsync();
+        if (islem != null) await islem.CommitAsync();
         return hesap;
     }
 
