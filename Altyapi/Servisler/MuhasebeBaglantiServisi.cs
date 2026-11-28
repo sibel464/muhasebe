@@ -95,7 +95,10 @@ public class MuhasebeBaglantiServisi : IMuhasebeBaglantiServisi
             "SATIS_IADE" => "610",
             "STMM" => "621",
             "KOMISYON" => "653",
-            _ => "100"
+            "KUR_FARKI_GELIRI" => "646",
+            "KUR_FARKI_GIDERI" => "656",
+            // Bilinmeyen kategori kasaya düşmemeli: kur farkı geliri bu yüzden 100 Kasa hesabına yazılıyordu.
+            _ => throw new InvalidOperationException($"'{kategoriKodu}' muhasebe bağlantı kategorisi için hesap tanımlı değil. Muhasebe Bağlantıları ekranından hesap seçin.")
         };
     }
 

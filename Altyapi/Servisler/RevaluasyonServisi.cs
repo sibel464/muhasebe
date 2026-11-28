@@ -142,7 +142,8 @@ public class RevaluasyonServisi : IRevaluasyonServisi
         foreach (var b in bankalar)
         {
             bankaOzet.TryGetValue(b.Id, out var o);
-            var hesapKodu = string.IsNullOrWhiteSpace(b.MuhasebeKodu) ? await _baglantiServisi.GetirHesapKoduForKategoriAsync("BANKA", targetSirketId) : b.MuhasebeKodu;
+            // Fark, hareketlerin muhasebeleştiği hesaba yazılır (kartta tanımlı alt hesap hesap planında yoksa ana hesap 102).
+            var hesapKodu = string.IsNullOrWhiteSpace(b.MuhasebeKodu) ? await _baglantiServisi.GetirHesapKoduForKategoriAsync("BANKA", targetSirketId) : await FinansMuhasebeKaydi.BankaKoduAsync(_baglam, b);
             await HesapKalemiEkleAsync(result, "Banka", b.Id, b.HesapNo, b.Ad, hesapKodu, o?.Doviz ?? 0m, o?.Tl ?? 0m, targetSirketId, currency, date, yeniKur);
         }
 
@@ -158,7 +159,7 @@ public class RevaluasyonServisi : IRevaluasyonServisi
         foreach (var k in kasalar)
         {
             kasaOzet.TryGetValue(k.Id, out var o);
-            var hesapKodu = string.IsNullOrWhiteSpace(k.MuhasebeKodu) ? await _baglantiServisi.GetirHesapKoduForKategoriAsync("KASA", targetSirketId) : k.MuhasebeKodu;
+            var hesapKodu = string.IsNullOrWhiteSpace(k.MuhasebeKodu) ? await _baglantiServisi.GetirHesapKoduForKategoriAsync("KASA", targetSirketId) : await FinansMuhasebeKaydi.KasaKoduAsync(_baglam, k);
             await HesapKalemiEkleAsync(result, "Kasa", k.Id, k.Kod, k.Ad, hesapKodu, o?.Doviz ?? 0m, o?.Tl ?? 0m, targetSirketId, currency, date, yeniKur);
         }
 
@@ -238,8 +239,9 @@ public class RevaluasyonServisi : IRevaluasyonServisi
         var gelirHesapKodu = await _baglantiServisi.GetirHesapKoduForKategoriAsync("KUR_FARKI_GELIRI", targetSirketId);
         var giderHesapKodu = await _baglantiServisi.GetirHesapKoduForKategoriAsync("KUR_FARKI_GIDERI", targetSirketId);
 
-        var gelirHesap = await _baglam.HesapPlanlari.FirstOrDefaultAsync(h => h.SirketId == targetSirketId && h.HesapKodu == gelirHesapKodu);
-        var giderHesap = await _baglam.HesapPlanlari.FirstOrDefaultAsync(h => h.SirketId == targetSirketId && h.HesapKodu == giderHesapKodu);
+        // Kambiyo hesapları ilk değerlemede hesap planında yoksa standart adlarıyla açılır.
+        var gelirHesap = await _baglam.HesapPlanlari.FindAsync(await FinansMuhasebeKaydi.HesapGetirVeyaOlusturAsync(_baglam, targetSirketId, string.IsNullOrWhiteSpace(gelirHesapKodu) ? "646" : gelirHesapKodu));
+        var giderHesap = await _baglam.HesapPlanlari.FindAsync(await FinansMuhasebeKaydi.HesapGetirVeyaOlusturAsync(_baglam, targetSirketId, string.IsNullOrWhiteSpace(giderHesapKodu) ? "656" : giderHesapKodu));
 
         if (gelirHesap == null || giderHesap == null)
             throw new InvalidOperationException("Kur farkı gelir (646) veya gider (656) muhasebe bağlantı hesabı tanımlı değildir.");
@@ -288,7 +290,9 @@ public class RevaluasyonServisi : IRevaluasyonServisi
         var yevmiyeSatirlari = new List<YevmiyeSatiriDto>();
         foreach (var k in kayit.Kalemler)
         {
-            var anaHesap = await _baglam.HesapPlanlari.FirstOrDefaultAsync(h => h.SirketId == targetSirketId && h.HesapKodu == k.HesapKodu) ?? throw new InvalidOperationException("Değerleme hesabı hesap planında bulunamadı.");
+            var anaHesap = await _baglam.HesapPlanlari.FirstOrDefaultAsync(h => h.SirketId == targetSirketId && h.HesapKodu == k.HesapKodu && !h.Silindi && h.AktifMi)
+                ?? await _baglam.HesapPlanlari.FindAsync(await FinansMuhasebeKaydi.HesapGetirVeyaOlusturAsync(_baglam, targetSirketId, k.HesapKodu))
+                ?? throw new InvalidOperationException($"{k.HesapKodu} değerleme hesabı hesap planında bulunamadı.");
 
             if (k.KurFarki > 0)
             {

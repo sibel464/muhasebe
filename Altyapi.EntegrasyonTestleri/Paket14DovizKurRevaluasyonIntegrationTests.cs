@@ -445,6 +445,37 @@ public sealed partial class Paket14DovizKurRevaluasyonIntegrationTests
     }
 
     [Fact]
+    public async Task Banka_kartinda_hesap_planinda_olmayan_varsayilan_alt_kod_varken_degerleme_ana_102_hesabina_yazilir()
+    {
+        await using var db = new MuhasebeBaglami(_fixture.Options);
+        var (sirketId, kullanici, _, _, revaluasyonServisi, _, _, _) = await SetupTestEnvironmentAsync(db);
+        // Banka ekranının önerdiği kod; hesap planında açılmamış. Hareketler bu yüzden 102'ye muhasebeleşir.
+        var gun = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddDays(Random.Shared.Next(0, 3000));
+        var banka = new BankaHesabi { MuhasebeKodu = BankaServisi.VarsayilanMuhasebeKodu(BankaHesapTuru.VadesizDoviz), SirketId = sirketId, Ad = "USD Vadesiz", HesapNo = "USD-1", ParaBirimi = "USD", HesapTuru = BankaHesapTuru.VadesizDoviz, AktifMi = true };
+        db.BankaHesaplari.Add(banka);
+        await db.HesapPlanlari.Where(h => h.SirketId == sirketId && (h.HesapKodu == "646" || h.HesapKodu == "656")).ExecuteDeleteAsync();
+        // Gerçek kurulumda kur farkı bağlantı satırı yoktur; varsayılan (646/656) kullanılmalı, kasaya (100) yazılmamalı.
+        await db.MuhasebeBaglantiKodlari.Where(b => b.SirketId == sirketId && b.KategoriKodu.StartsWith("KUR_FARKI")).ExecuteDeleteAsync();
+        await db.SaveChangesAsync();
+        db.BankaHareketleri.Add(new BankaHareketi { SirketId = sirketId, BankaHesabiId = banka.Id, Tur = HareketTuru.Gelir, FisTuru = BankaFisTuru.GelenHavale,
+            ParaBirimiId = await ParaBirimiIdAsync(db, "USD"), DovizTutar = 100m, Tutar = 3400m, Kur = 34m, Tarih = gun.AddDays(-2) });
+        db.DovizKurlari.Add(new DovizKuru { ParaBirimiKodu = "USD", Tarih = gun, DovizAlis = 36m, DovizSatis = 36.2m });
+        await db.SaveChangesAsync();
+
+        var onizleme = await revaluasyonServisi.RevaluasyonOnizleAsync(sirketId, "USD", gun);
+        var kalem = onizleme.Kalemler.Single(k => k.KaynakId == banka.Id);
+        Assert.Equal("102", kalem.HesapKodu);
+        Assert.Equal(200m, kalem.KurFarki);
+
+        var kayit = await revaluasyonServisi.RevaluasyonUygulaAsync(onizleme, kullanici.Id);
+        Assert.Equal(200m, kayit.ToplamKurFarki);
+        var satirlar = await db.YevmiyeSatirlari.Include(x => x.Hesap).Where(x => x.Fis!.SirketId == sirketId && x.Fis.FisNo == kayit.FisNo).ToListAsync();
+        Assert.Contains(satirlar, x => x.Hesap!.HesapKodu == "102" && x.Borc == 200m);
+        Assert.Contains(satirlar, x => x.Hesap!.HesapKodu == "646" && x.Alacak == 200m);
+        Assert.DoesNotContain(satirlar, x => x.Hesap!.HesapKodu.StartsWith("100"));
+    }
+
+    [Fact]
     public async Task Test_19_22_Revaluation_Idempotency_Guard()
     {
         await using var db = new MuhasebeBaglami(_fixture.Options);
