@@ -55,8 +55,7 @@ public static class TabloOkuyucu
     public static List<(int SatirNo, List<string> Hucreler)> CsvOku(byte[] veri)
     {
         var metin = MetneCevir(veri);
-        var ilkSatir = metin.Split('\n')[0];
-        var ayirici = new[] { ';', ',', '\t' }.OrderByDescending(c => ilkSatir.Count(x => x == c)).First();
+        var ayirici = AyiriciBul(metin);
 
         var satirlar = new List<(int, List<string>)>();
         var hucre = new StringBuilder();
@@ -90,6 +89,22 @@ public static class TabloOkuyucu
             satirlar.Add((satirNo, hucreler));
         }
         return satirlar;
+    }
+
+    // Ayırıcı yalnız ilk satırdan seçilmez: banka çıktılarının başında "ZİRAAT BANKASI A.Ş., KADIKÖY ŞUBESİ" gibi
+    // virgüllü başlık satırları olur, asıl tablo noktalı virgüllüdür. İlk 40 satırda tırnak dışında en çok hücreye
+    // bölen ayırıcı seçilir (eşitlikte ; , sekme sırası).
+    private static char AyiriciBul(string metin)
+    {
+        var satirlar = metin.Split('\n').Take(40).ToList();
+        static int Say(string satir, char c)
+        {
+            var n = 0; var tirnak = false;
+            foreach (var x in satir) { if (x == '"') tirnak = !tirnak; else if (x == c && !tirnak) n++; }
+            return n;
+        }
+        return new[] { ';', ',', '\t' }.Select((c, i) => (c, i, Puan: satirlar.Count == 0 ? 0 : satirlar.Max(sa => Say(sa, c))))
+            .OrderByDescending(x => x.Puan).ThenBy(x => x.i).First().c;
     }
 
     private static string MetneCevir(byte[] veri)

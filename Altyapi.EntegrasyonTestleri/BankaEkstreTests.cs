@@ -48,6 +48,22 @@ public sealed class BankaEkstreOkuyucuTests
     }
 
     [Fact]
+    public void Virgullu_baslik_satirli_noktali_virgullu_windows_1254_csv_okunur()
+    {
+        // Banka çıktısı: başta virgüllü başlık satırı, tablo noktalı virgüllü, tutarlar virgüllü ondalık, Türkçe kodlama.
+        var metin = "ZİRAAT BANKASI A.Ş., KADIKÖY ŞUBESİ\r\nHesap Hareketleri, 01.10.2026\r\n\r\n" +
+                    "İşlem Tarihi;Açıklama;Tutar;Bakiye\r\n01.10.2026;EFT GELEN KARDEŞLER;5.355,00;5.355,00\r\n02.10.2026;\"MASRAF; KOMİSYON\";-45,50;5.309,50\r\n";
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        var tablo = TabloOkuyucu.CsvOku(System.Text.Encoding.GetEncoding(1254).GetBytes(metin));
+        var s = BankaEkstreOkuyucu.Coz(tablo);
+        Assert.Equal(2, s.Satirlar.Count);
+        Assert.Equal("EFT GELEN KARDEŞLER", s.Satirlar[0].Aciklama);
+        Assert.Equal(5355m, s.Satirlar[0].Tutar);
+        Assert.Equal("MASRAF; KOMİSYON", s.Satirlar[1].Aciklama);
+        Assert.Equal(-45.5m, s.Satirlar[1].Tutar);
+    }
+
+    [Fact]
     public void Borc_alacak_ve_yon_sutunlu_duzenler()
     {
         var ba = BankaEkstreOkuyucu.Coz(T(["Tarih", "Açıklama", "Borç", "Alacak"], ["03.10.2026", "Kira", "5.000,00", ""], ["04.10.2026", "Tahsilat", "", "750,00"]));
