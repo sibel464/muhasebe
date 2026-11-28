@@ -349,7 +349,7 @@ public class FaturaServisi : IFaturaServisi
 
     public async Task<Fatura> PosSatisiniTamamlaAsync(Fatura fatura, string odemeYontemi, int? bekleyenFaturaId = null)
     {
-        (_kullaniciServisi ?? throw new YetkisizErisimException("Oturum doğrulama")).YetkiKontrolEt(y => y.FaturaOlustur && y.FaturaOnayla, "POS Satış Tamamlama");
+        (_kullaniciServisi ?? throw new YetkisizErisimException("Oturum doğrulama")).YetkiKontrolEt(y => y.FaturaOlustur && y.FaturaOnayla, "POS Satış Tamamlama: Fatura Oluştur ve Fatura Onayla");
         await using var transaction = await _baglam.Database.BeginTransactionAsync();
         try
         {

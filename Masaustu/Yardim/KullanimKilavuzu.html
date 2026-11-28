@@ -143,6 +143,7 @@
   <li>"Maliyet" yetkisi olmayan kullanıcı raporlarda alış maliyetini ve kârı göremez.</li>
   <li><b>Ürün Fiyatı Değiştir</b> işaretli değilse çalışan ürün kartını (adı, rafı, barkodu) düzenleyebilir ama alış/satış fiyatını değiştiremez. Bu özellikten önce açılmış ve "Stok Düzenle" yetkisi olan kullanıcılara bu yetki kendiliğinden verildi; isterseniz kaldırın.</li>
   <li><b>Personel &amp; Maaş</b> yetkileriyle personel kartlarını, maaş tahakkukunu ve ödemelerini kimin görüp yapabileceğini belirlersiniz. Hazır şablonlara "Personel / Maaş" eklendi.</li>
+  <li>Yetkisi olmayan bir sayfa menüde görünmez; ana sayfa kısayolu ya da arama ile açılmak istenirse "Bu sayfayı açma yetkiniz yok" uyarısı çıkar ve hangi yetkinin gerektiği yazılır. Kasiyerin hızlı satışı tamamlayabilmesi için <b>Fatura Oluştur</b> ve <b>Fatura Onayla</b> yetkileri birlikte gerekir ("Kasiyer / Satış" şablonu ikisini de verir; daha önce şablonla açılmış kasiyerlere Fatura Onayla'yı elle işaretleyin).</li>
   <li>Yetkiler yalnız ekranda değil, programın içinde her işlemde de denetlenir; yetkisi olmayan kullanıcı bir işlemi başka bir yoldan da yapamaz.</li>
   <li>Değişiklik kaydı (Audit Log) <b>silinemez ve değiştirilemez</b>; yönetici dahil hiç kimse geçmiş kaydı ortadan kaldıramaz. (KVKK silme talebinde yalnız kişisel bilgiler *** ile gizlenir.)</li>
 </ul>
@@ -313,7 +314,7 @@
 <ul>
   <li><span class="yol">Tahsilat</span> (müşteriden para alma) ve <span class="yol">Ödeme</span> (tedarikçiye ödeme) ekranlarında cariyi seçin, yöntemi belirleyin: nakit (kasa), havale/EFT (banka), kredi kartı (POS), çek ya da senet.</li>
   <li><b>Açık belgeler</b> listesinden ödemenin hangi faturaları kapattığını seçebilirsiniz. Seçmezseniz ödeme carinin genel bakiyesinden düşülür; vade ve yaşlandırma raporlarında en eski faturadan başlanarak kapanmış sayılır.</li>
-  <li><span class="yol">Çek ve Senetler</span>: alınan/verilen çek ve senetlerin portföyü. Durum değişiklikleri (tahsil, ciro, karşılıksız, iade vb.) buradan yapılır ve muhasebeye işlenir.</li>
+  <li><span class="yol">Çek ve Senetler</span>: alınan/verilen çek ve senetlerin portföyü. Durum değişiklikleri (tahsil, ciro, karşılıksız, iade vb.) buradan yapılır ve muhasebeye işlenir. Durum penceresinde yalnız o belge için geçerli işlemler listelenir; bankaya tahsile verilmiş çek tahsil edilirken para varsayılan olarak banka hesabına girer.</li>
   <li>Yanlış bir tahsilat/ödeme <span class="yol">Finans Merkezi</span>'nden iptal edilir; ters kayıt oluşur, silinmez.</li>
 </ul>
 

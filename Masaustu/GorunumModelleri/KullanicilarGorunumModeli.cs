@@ -230,7 +230,7 @@ public class KullanicilarGorunumModeli : TemelGorunumModeli
     // Rol şablonları: yeni kullanıcı yetkisiz başlar; yönetici uygun şablonu uygulayıp ince ayar yapar.
     private static readonly Dictionary<string, string[]> Sablonlar = new()
     {
-        ["Kasiyer / Satış"] = ["SatisYap", "SatisGecmisiGoruntule", "CariGoruntule", "CariEkle", "StokGoruntule", "FaturaGoruntule", "FaturaOlustur", "KasaGoruntule", "TahsilatYap"],
+        ["Kasiyer / Satış"] = ["SatisYap", "SatisGecmisiGoruntule", "CariGoruntule", "CariEkle", "StokGoruntule", "FaturaGoruntule", "FaturaOlustur", "FaturaOnayla", "KasaGoruntule", "TahsilatYap"],
         ["Depo / Stok"] = ["StokGoruntule", "StokEkle", "StokDuzenle", "DepoGoruntule", "DepoTransferYap", "IrsaliyeGoruntule", "IrsaliyeOlustur", "IrsaliyeOnayla", "CariGoruntule"],
         ["Personel / Maaş"] = ["PersonelGoruntule", "PersonelEkle", "PersonelDuzenle", "KasaGoruntule", "BankaGoruntule", "OdemeYap"],
         ["Ön Muhasebe / Finans"] = ["CariGoruntule", "CariEkle", "CariDuzenle", "StokGoruntule", "StokFiyatDegistir", "FaturaGoruntule", "FaturaOlustur", "FaturaOnayla", "IrsaliyeGoruntule",

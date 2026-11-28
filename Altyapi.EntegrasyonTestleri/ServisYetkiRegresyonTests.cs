@@ -16,6 +16,17 @@ public sealed class ServisYetkiRegresyonTests
     private static MuhasebeBaglami BosBaglam() => new(new DbContextOptionsBuilder<MuhasebeBaglami>().Options);
 
     [Fact]
+    public async Task Yevmiye_fisleri_ve_defter_yalniz_muhasebe_yetkisiyle_okunur()
+    {
+        await using var baglam = BosBaglam();
+        var kasiyer = new Cari360TestKullanici { AktifYetkiler = new KullaniciYetkileri { SatisYap = true, FaturaGoruntule = true, FaturaOlustur = true } };
+        var servis = new YevmiyeServisi(baglam, kasiyer);
+
+        await Assert.ThrowsAsync<YetkisizErisimException>(() => servis.FisleriGetirAsync(new Uygulama.Dto.Muhasebe.YevmiyeFiltreDto()));
+        await Assert.ThrowsAsync<YetkisizErisimException>(() => servis.YevmiyeDefteriSorgulaAsync(new Uygulama.Dto.Muhasebe.YevmiyeFiltreDto()));
+    }
+
+    [Fact]
     public async Task Siparis_yazma_islemleri_oturum_olmadiginda_reddedilir()
     {
         await using var baglam = BosBaglam();

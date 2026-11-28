@@ -103,6 +103,7 @@ public class AnaGorunumModeli : TemelGorunumModeli
     public bool MenuMuhasebeGorunur => _kullaniciServisi.YetkiliMi(y => y.MuhasebeFisGoruntule || y.HesapPlaniYonet || y.MizanGoruntule);
     public bool MenuAyarlarGorunur => _kullaniciServisi.YetkiliMi(y => y.AyarlariYonet || y.KullaniciYonet);
     public bool MenuKullanicilarGorunur => _kullaniciServisi.YetkiliMi(y => y.KullaniciYonet);
+    public bool MenuFirmaIslemleriGorunur => _kullaniciServisi.YetkiliMi(y => y.AyarlariYonet);
     
     public string RolAd
     {
@@ -150,6 +151,8 @@ public class AnaGorunumModeli : TemelGorunumModeli
     {
         _eBelgeServisi = eBelgeServisi;
         _navigasyon = navigasyon;
+        _navigasyon.SayfaEngeli = sayfa => Masaustu.Yardimcilar.SayfaYetkileri.Engel(sayfa, _kullaniciServisi.YetkiliMi);
+        _navigasyon.SayfaReddedildi += mesaj => System.Windows.MessageBox.Show(mesaj, "Yetki", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         _urunServisi = urunServisi;
         _cariServisi = cariServisi;
         _cariTipiServisi = cariTipiServisi;

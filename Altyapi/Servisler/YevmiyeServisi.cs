@@ -239,6 +239,7 @@ public class YevmiyeServisi : IYevmiyeServisi
 
     public async Task<SayfaliSonuc<YevmiyeSatiriDto>> YevmiyeDefteriSorgulaAsync(YevmiyeFiltreDto filtre)
     {
+        YetkiKontrolEt(y => y.MuhasebeFisGoruntule || y.MizanGoruntule, "Yevmiye Defteri Görüntüleme");
         var sirketId = _baglam.SirketIdCoz(filtre.SirketId);
         var query = _baglam.YevmiyeSatirlari
             .AsNoTracking()
@@ -486,6 +487,7 @@ public class YevmiyeServisi : IYevmiyeServisi
 
     public async Task<SayfaliSonuc<YevmiyeFisDto>> FisleriGetirAsync(YevmiyeFiltreDto filtre)
     {
+        YetkiKontrolEt(y => y.MuhasebeFisGoruntule, "Muhasebe Fişi Görüntüleme");
         var sirketId = _baglam.SirketIdCoz(filtre.SirketId);
         var query = _baglam.YevmiyeFisleri
             .Include(f => f.Satirlar)

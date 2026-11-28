@@ -16,6 +16,12 @@ public class NavigasyonServisi
 
     public event Action<TemelGorunumModeli?>? GorunumModelDegisti;
 
+    /// <summary>Sayfa açılmadan önce sorulur: null ise açılır, değilse gerekçe gösterilir ve sayfa açılmaz.</summary>
+    public Func<string, string?>? SayfaEngeli { get; set; }
+
+    /// <summary>Yetki yüzünden açılmayan sayfanın gerekçesi (ekranda gösterilir).</summary>
+    public event Action<string>? SayfaReddedildi;
+
     public TemelGorunumModeli? MevcutGorunumModeli
     {
         get => _mevcutGorunumModeli;
@@ -43,6 +49,11 @@ public class NavigasyonServisi
     {
         if (!_gorunumModelFabrika.TryGetValue(anahtar, out var fabrika))
             return;
+        if (SayfaEngeli?.Invoke(anahtar) is { } engel)
+        {
+            SayfaReddedildi?.Invoke(engel);
+            return;
+        }
 
         var oncekiKapsam = _kapsam;
         var yeniKapsam = App.HizmetSaglayici?.CreateScope();

@@ -36,9 +36,40 @@ public partial class CekSenetDurumPenceresi : Window
         CariOzetTxt.Text = $"Cari: {kayit.CariUnvan} | Keşideci: {kayit.Kesideci}";
         TutarOzetTxt.Text = $"{kayit.Tutar:N2} ₺";
 
-        DurumCombo.SelectedIndex = 0;
+        var secenekler = Altyapi.Servisler.CekSenetServisi.IzinliDurumlar(kayit.TurKodu, kayit.DurumKodu)
+            .Select(d => new DurumSecenegi(d, SecenekAdi(d, kayit.TurKodu, kayit.DurumKodu))).ToList();
+        DurumCombo.ItemsSource = secenekler;
+        if (secenekler.Count == 0)
+        {
+            IslemYokTxt.Text = $"'{kayit.Durum}' durumundaki belge için yapılacak işlem kalmadı.";
+            IslemYokTxt.Visibility = Visibility.Visible;
+            KaydetButonu.IsEnabled = false;
+        }
+        else
+        {
+            // En olağan işlem seçili gelir: alınan çekte tahsil, verilen çekte ödeme.
+            DurumCombo.SelectedItem = secenekler.FirstOrDefault(s => s.Durum is CekSenetDurumu.TahsilEdildi or CekSenetDurumu.Odendi) ?? secenekler[0];
+        }
         HesaplariYukle();
     }
+
+    private static string SecenekAdi(CekSenetDurumu d, CekSenetTuru tur, CekSenetDurumu mevcut)
+    {
+        var alinan = tur is CekSenetTuru.AlinanCek or CekSenetTuru.AlinanSenet;
+        return d switch
+        {
+            CekSenetDurumu.TahsilEdildi => mevcut == CekSenetDurumu.TahsileVerildi ? "Tahsil Edildi (bankadan para girişi)" : "Tahsil Edildi (kasaya / bankaya para girişi)",
+            CekSenetDurumu.CiroEdildi => "Ciro Edildi (tedarikçiye borç kapatma)",
+            CekSenetDurumu.TahsileVerildi => "Tahsile Verildi (bankaya takasa)",
+            CekSenetDurumu.TeminataVerildi => "Teminata Verildi",
+            CekSenetDurumu.Portfoyde => mevcut == CekSenetDurumu.TahsileVerildi ? "Portföye Geri Al (bankadan geri alındı)" : "Portföye Geri Al",
+            CekSenetDurumu.Odendi => "Ödendi (kasadan / bankadan para çıkışı)",
+            CekSenetDurumu.Karsiliksiz => "Karşılıksız İşaretle",
+            _ => alinan ? "İade Edildi (müşteriye geri verildi)" : "İade Edildi (bize geri verildi)"
+        };
+    }
+
+    private CekSenetDurumu? SeciliDurum => (DurumCombo.SelectedItem as DurumSecenegi)?.Durum;
 
     private async void HesaplariYukle()
     {
@@ -51,14 +82,16 @@ public partial class CekSenetDurumPenceresi : Window
                 _hesaplar.Add(new HesapSecimOge { Id = k.Id, IsKasa = true, Ad = $"Kasa: {k.Ad}" });
             }
 
+            // Çek/senet parası POS, kredi veya vadeli hesaba girmez.
             var bankalar = await _bankaServisi.BankaHesaplariGetirAsync();
-            foreach (var b in bankalar)
+            foreach (var b in bankalar.Where(b => b.HesapTuru is BankaHesapTuru.VadesizTL or BankaHesapTuru.VadesizDoviz))
             {
                 _hesaplar.Add(new HesapSecimOge { Id = b.Id, IsKasa = false, Ad = $"Banka: {b.Ad} ({b.HesapNo})" });
             }
 
             FinansHesapCombo.ItemsSource = _hesaplar;
-            if (_hesaplar.Count > 0) FinansHesapCombo.SelectedIndex = 0;
+            var varsayilan = _kayit.DurumKodu == CekSenetDurumu.TahsileVerildi ? _hesaplar.FirstOrDefault(h => !h.IsKasa) : null;
+            FinansHesapCombo.SelectedItem = varsayilan ?? _hesaplar.FirstOrDefault();
         }
         catch { }
     }
@@ -67,16 +100,9 @@ public partial class CekSenetDurumPenceresi : Window
     {
         if (FinansHesapPanel == null) return;
 
-        // Tahsil Edildi (0) veya Ödendi (3) seçilirse Kasa/Banka panelini göster
-        if (DurumCombo.SelectedIndex == 0 || DurumCombo.SelectedIndex == 3)
-        {
-            FinansHesapPanel.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            FinansHesapPanel.Visibility = Visibility.Collapsed;
-        }
-        CiroCariPanel.Visibility = DurumCombo.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        // Tahsil Edildi veya Ödendi seçilirse Kasa/Banka panelini göster
+        FinansHesapPanel.Visibility = SeciliDurum is CekSenetDurumu.TahsilEdildi or CekSenetDurumu.Odendi ? Visibility.Visible : Visibility.Collapsed;
+        CiroCariPanel.Visibility = SeciliDurum == CekSenetDurumu.CiroEdildi ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void CiroCariSec_Click(object sender, RoutedEventArgs e)
@@ -92,15 +118,11 @@ public partial class CekSenetDurumPenceresi : Window
     private async void Kaydet_Click(object sender, RoutedEventArgs e)
     {
         using var tiklamaKilidi = Masaustu.Yardimcilar.TiklamaKilidi.Al(sender); if (tiklamaKilidi == null) return;
-        var yeniDurum = DurumCombo.SelectedIndex switch
+        if (SeciliDurum is not { } yeniDurum)
         {
-            0 => CekSenetDurumu.TahsilEdildi,
-            1 => CekSenetDurumu.CiroEdildi,
-            2 => CekSenetDurumu.TahsileVerildi,
-            3 => CekSenetDurumu.Odendi,
-            4 => CekSenetDurumu.Karsiliksiz,
-            _ => CekSenetDurumu.IadeEdildi
-        };
+            MessageBox.Show("Yeni durumu seçiniz.", "Uyarı", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         int? kasaId = null;
         int? bankaHesabiId = null;
@@ -133,6 +155,8 @@ public partial class CekSenetDurumPenceresi : Window
         Close();
     }
 }
+
+public sealed record DurumSecenegi(CekSenetDurumu Durum, string Ad);
 
 public class HesapSecimOge
 {

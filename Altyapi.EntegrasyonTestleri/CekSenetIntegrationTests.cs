@@ -82,6 +82,34 @@ public class CekSenetIntegrationTests
     }
 
     [Fact]
+    public async Task Baska_bilgisayarda_tahsil_edilen_cek_acik_ekrandan_ikinci_kez_islenemez_ve_liste_guncel_gelir()
+    {
+        _fixture.RequireDatabase();
+        await using var ekranA = new MuhasebeBaglami(_fixture.Options);
+        var (_, cari) = await SeedSirketVeCariAsync(ekranA);
+        var kasa = new Kasa { Ad = "Merkez Kasa", Kod = $"KS-{Guid.NewGuid():N}", AktifMi = true };
+        ekranA.Kasalar.Add(kasa);
+        await ekranA.SaveChangesAsync();
+
+        var servisA = new CekSenetServisi(ekranA, StabilizasyonTestOturumu.Olustur());
+        var cek = await servisA.EkleAsync(new CekSenetEkleTalebi(CekSenetTuru.AlinanCek, "CK-IKI-PC", DateTime.UtcNow.AddDays(10), DateTime.UtcNow,
+            4000m, cari.Id, "Keşideci", "Banka", null, null, null));
+        Assert.Contains(await servisA.TumunuGetirAsync(), x => x.Id == cek.Id && x.Durum == CekSenetDurumu.Portfoyde);
+
+        // İkinci bilgisayar (ayrı bağlam) çeki tahsil eder.
+        await using (var ekranB = new MuhasebeBaglami(_fixture.Options))
+            await new CekSenetServisi(ekranB, StabilizasyonTestOturumu.Olustur()).DurumGuncelleAsync(cek.Id, CekSenetDurumu.TahsilEdildi, kasaId: kasa.Id);
+
+        // Açık kalan ilk ekran listeyi yenileyince güncel durumu görür; tekrar tahsil açık bir gerekçeyle reddedilir.
+        Assert.Contains(await servisA.TumunuGetirAsync(), x => x.Id == cek.Id && x.Durum == CekSenetDurumu.TahsilEdildi);
+        var hata = await Assert.ThrowsAsync<InvalidOperationException>(() => servisA.DurumGuncelleAsync(cek.Id, CekSenetDurumu.TahsilEdildi, kasaId: kasa.Id));
+        Assert.Contains("Tahsil Edildi", hata.Message);
+
+        await using var kontrol = new MuhasebeBaglami(_fixture.Options);
+        Assert.Equal(4000m, await kontrol.KasaHareketleri.Where(h => h.KasaId == kasa.Id).SumAsync(h => h.Tutar));
+    }
+
+    [Fact]
     public async Task CekSenet_kurallari_yetkisiz_ve_hatali_islemleri_engeller()
     {
         _fixture.RequireDatabase();

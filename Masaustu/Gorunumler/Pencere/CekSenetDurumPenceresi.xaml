@@ -27,14 +27,8 @@
             <!-- Yeni Durum Seçimi -->
             <StackPanel Margin="0,0,0,12">
                 <TextBlock Text="Yeni Durum *" Foreground="#64748B" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="DurumCombo" Height="38" FontSize="14" SelectionChanged="DurumCombo_SelectionChanged">
-                    <ComboBoxItem Content="Tahsil Edildi (Kasaya / Bankaya Para Girişi)"/>
-                    <ComboBoxItem Content="Ciro Edildi (Tedarikçiye Borç Kapatma)"/>
-                    <ComboBoxItem Content="Tahsile Verildi (Bankaya Takasa)"/>
-                    <ComboBoxItem Content="Ödendi (Verilen Çek Ödemesi)"/>
-                    <ComboBoxItem Content="Karşılıksız İşaretle"/>
-                    <ComboBoxItem Content="İade Edildi"/>
-                </ComboBox>
+                <ComboBox x:Name="DurumCombo" Height="38" FontSize="14" DisplayMemberPath="Ad" SelectionChanged="DurumCombo_SelectionChanged"/>
+                <TextBlock x:Name="IslemYokTxt" Visibility="Collapsed" TextWrapping="Wrap" Foreground="#B45309" FontSize="12" Margin="0,6,0,0"/>
             </StackPanel>
 
             <!-- Kasa / Banka Hesabı Seçimi (Tahsil Edildi / Ödendi ise Görünür) -->
@@ -65,7 +59,7 @@
             <!-- Butonlar -->
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="İptal" Width="100" Height="40" Margin="0,0,10,0" Click="Iptal_Click" Background="#E2E8F0" Foreground="#475569" BorderThickness="0" FontWeight="Bold"/>
-                <Button Content="İşlemi Tamamla" Width="140" Height="40" Click="Kaydet_Click" Background="#3B82F6" Foreground="White" BorderThickness="0" FontWeight="Bold"/>
+                <Button x:Name="KaydetButonu" Content="İşlemi Tamamla" Width="140" Height="40" Click="Kaydet_Click" Background="#3B82F6" Foreground="White" BorderThickness="0" FontWeight="Bold"/>
             </StackPanel>
         </StackPanel>
     </Border>

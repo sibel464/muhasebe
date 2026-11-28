@@ -38,6 +38,13 @@ public class CekSenetServisi : ICekSenetServisi
         [CekSenetDurumu.Karsiliksiz] = [CekSenetDurumu.Odendi, CekSenetDurumu.IadeEdildi],
     };
 
+    /// <summary>Belgenin türüne ve bugünkü durumuna göre seçilebilecek yeni durumlar (ekran yalnız bunları gösterir).</summary>
+    public static IReadOnlyList<CekSenetDurumu> IzinliDurumlar(CekSenetTuru tur, CekSenetDurumu mevcut)
+    {
+        var gecisler = tur is CekSenetTuru.AlinanCek or CekSenetTuru.AlinanSenet ? AlinanGecisleri : VerilenGecisleri;
+        return gecisler.TryGetValue(mevcut, out var izinliler) ? izinliler : [];
+    }
+
     public async Task<CekSenet> EkleAsync(CekSenetEkleTalebi talep)
     {
         Oturum.YetkiKontrolEt(y => y.CekSenetIslemYap, "Çek/Senet Kaydı Ekleme");
@@ -106,7 +113,8 @@ public class CekSenetServisi : ICekSenetServisi
     public async Task<IReadOnlyList<CekSenet>> TumunuGetirAsync(CekSenetTuru? tur = null, CekSenetDurumu? durum = null)
     {
         Oturum.YetkiKontrolEt(y => y.CekSenetGoruntule || y.CekSenetIslemYap, "Çek/Senet Görüntüleme");
-        var sorgu = _baglam.CekSenetler.Include(x => x.CariKart).AsQueryable();
+        // Liste izlenmez: aynı bağlamda tutulan eski kopya başka bir bilgisayarın yaptığı değişikliği gizlemesin.
+        var sorgu = _baglam.CekSenetler.AsNoTracking().Include(x => x.CariKart).AsQueryable();
 
         if (tur.HasValue) sorgu = sorgu.Where(x => x.Tur == tur.Value);
         if (durum.HasValue) sorgu = sorgu.Where(x => x.Durum == durum.Value);
@@ -124,8 +132,12 @@ public class CekSenetServisi : ICekSenetServisi
         await _baglam.Database.ExecuteSqlInterpolatedAsync($"SELECT 1 FROM \"CekSenetler\" WHERE \"Id\" = {cekSenetId} FOR UPDATE");
         var cek = await _baglam.CekSenetler.Include(x => x.CariKart).FirstOrDefaultAsync(x => x.Id == cekSenetId)
             ?? throw new KeyNotFoundException("Çek/Senet bulunamadı.");
+        // Bağlam belgeyi önceden izliyorsa sorgu eski kopyayı döndürür; kilitten sonra güncel hali okunur
+        // (aksi halde başka bilgisayarda tahsil edilmiş çek ikinci kez tahsil edilebilirdi).
+        await _baglam.Entry(cek).ReloadAsync();
 
-        if (cek.Durum == yeniDurum) return;
+        if (cek.Durum == yeniDurum)
+            throw new InvalidOperationException($"Bu çek/senet zaten '{DurumAdi(yeniDurum)}' durumunda (başka bir kullanıcı işlemiş olabilir). Listeyi yenileyin.");
 
         var alinan = cek.Tur is CekSenetTuru.AlinanCek or CekSenetTuru.AlinanSenet;
         var gecisler = alinan ? AlinanGecisleri : VerilenGecisleri;
@@ -312,6 +324,7 @@ public class CekSenetServisi : ICekSenetServisi
             throw new ArgumentException("Silme nedeni zorunludur.");
 
         var cek = await _baglam.CekSenetler.FirstOrDefaultAsync(x => x.Id == id) ?? throw new KeyNotFoundException("Kayıt bulunamadı.");
+        await _baglam.Entry(cek).ReloadAsync();
 
         // Portföyden çıkmış (tahsil, ciro, ödeme vb.) bir çeki silmek kasa/banka ve muhasebe kayıtlarını yetim bırakır.
         if (cek.Durum != CekSenetDurumu.Portfoyde)

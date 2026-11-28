@@ -48,7 +48,7 @@ public class CekSenetGorunumModeli : TemelGorunumModeli
     public int YaklasanVadeSayisi { get => _yaklasanVadeSayisi; set => OzellikAyarla(ref _yaklasanVadeSayisi, value); }
 
     public ObservableCollection<string> Turler { get; } = new() { "Tümü", "Alınan Çek", "Verilen Çek", "Alınan Senet", "Verilen Senet" };
-    public ObservableCollection<string> Durumlar { get; } = new() { "Tümü", "Portföyde", "Ciro Edildi", "Tahsile Verildi", "Tahsil Edildi", "Ödendi", "Karşılıksız", "İade Edildi" };
+    public ObservableCollection<string> Durumlar { get; } = new() { "Tümü", "Portföyde", "Ciro Edildi", "Tahsile Verildi", "Teminata Verildi", "Tahsil Edildi", "Ödendi", "Karşılıksız", "İade Edildi" };
     public ObservableCollection<CekSenetOzet> TabloVerisi { get; } = new();
 
     public ICommand YukleCommand { get; }
@@ -188,6 +188,7 @@ public class CekSenetGorunumModeli : TemelGorunumModeli
                 "Tahsil Edildi" => CekSenetDurumu.TahsilEdildi,
                 "Ödendi" => CekSenetDurumu.Odendi,
                 "Karşılıksız" => CekSenetDurumu.Karsiliksiz,
+                "Teminata Verildi" => CekSenetDurumu.TeminataVerildi,
                 "İade Edildi" => CekSenetDurumu.IadeEdildi,
                 _ => (CekSenetDurumu?)null
             };
@@ -220,7 +221,9 @@ public class CekSenetGorunumModeli : TemelGorunumModeli
             {
                 Id = item.Id,
                 Tur = item.Tur switch { CekSenetTuru.AlinanCek => "Alınan Çek", CekSenetTuru.VerilenCek => "Verilen Çek", CekSenetTuru.AlinanSenet => "Alınan Senet", _ => "Verilen Senet" },
-                Durum = item.Durum switch { CekSenetDurumu.Portfoyde => "Portföyde", CekSenetDurumu.CiroEdildi => "Ciro Edildi", CekSenetDurumu.TahsileVerildi => "Tahsile Verildi", CekSenetDurumu.TahsilEdildi => "Tahsil Edildi", CekSenetDurumu.Odendi => "Ödendi", CekSenetDurumu.Karsiliksiz => "Karşılıksız", _ => "İade Edildi" },
+                Durum = DurumAdi(item.Durum),
+                TurKodu = item.Tur,
+                DurumKodu = item.Durum,
                 BelgeNo = item.BelgeNo,
                 VadeTarihi = item.VadeTarihi,
                 KalanGun = (item.VadeTarihi - DateTime.Today).Days,
@@ -231,6 +234,18 @@ public class CekSenetGorunumModeli : TemelGorunumModeli
             });
         }
     }
+
+    public static string DurumAdi(CekSenetDurumu durum) => durum switch
+    {
+        CekSenetDurumu.Portfoyde => "Portföyde",
+        CekSenetDurumu.CiroEdildi => "Ciro Edildi",
+        CekSenetDurumu.TahsileVerildi => "Tahsile Verildi",
+        CekSenetDurumu.TeminataVerildi => "Teminata Verildi",
+        CekSenetDurumu.TahsilEdildi => "Tahsil Edildi",
+        CekSenetDurumu.Odendi => "Ödendi",
+        CekSenetDurumu.Karsiliksiz => "Karşılıksız",
+        _ => "İade Edildi"
+    };
 
     private void KpiHesapla()
     {
@@ -245,6 +260,8 @@ public class CekSenetOzet
     public int Id { get; set; }
     public string Tur { get; set; } = string.Empty;
     public string Durum { get; set; } = string.Empty;
+    public CekSenetTuru TurKodu { get; set; }
+    public CekSenetDurumu DurumKodu { get; set; }
     public string BelgeNo { get; set; } = string.Empty;
     public DateTime VadeTarihi { get; set; }
     public int KalanGun { get; set; }
