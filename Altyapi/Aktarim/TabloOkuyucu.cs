@@ -12,7 +12,9 @@ public static class TabloOkuyucu
 {
     public sealed record Satir(int SatirNo, IReadOnlyDictionary<string, string> Hucreler);
 
-    public static List<Satir> Oku(string dosyaYolu)
+    // baslikMi verilirse başlık, ilk 20 dolu satırda ona uyan ilk satırdır (başka programların listelerinde üstte
+    // "Cari Hesap Listesi", tarih gibi satırlar olur); uyan yoksa ilk dolu satır.
+    public static List<Satir> Oku(string dosyaYolu, Func<IReadOnlyList<string>, bool>? baslikMi = null)
     {
         var uzanti = Path.GetExtension(dosyaYolu).ToLowerInvariant();
         var tablo = uzanti switch
@@ -22,20 +24,21 @@ public static class TabloOkuyucu
             ".xls" => throw new InvalidOperationException("Eski Excel biçimi (.xls) okunamıyor. Dosyayı Excel'de açıp 'Farklı Kaydet → Excel Çalışma Kitabı (.xlsx)' ile kaydedin."),
             _ => throw new InvalidOperationException("Yalnız Excel (.xlsx) ya da CSV (.csv) dosyası aktarılabilir.")
         };
-        return SatirlaraCevir(tablo);
+        return SatirlaraCevir(tablo, baslikMi);
     }
 
-    private static List<Satir> SatirlaraCevir(List<(int SatirNo, List<string> Hucreler)> tablo)
+    private static List<Satir> SatirlaraCevir(List<(int SatirNo, List<string> Hucreler)> tablo, Func<IReadOnlyList<string>, bool>? baslikMi)
     {
         var dolu = tablo.Where(s => s.Hucreler.Any(h => !string.IsNullOrWhiteSpace(h))).ToList();
         if (dolu.Count == 0)
             throw new InvalidOperationException("Dosya boş.");
-        var basliklar = dolu[0].Hucreler.Select(h => h.Trim()).ToList();
+        var baslikSira = baslikMi == null ? 0 : Math.Max(0, dolu.Take(20).ToList().FindIndex(x => baslikMi(x.Hucreler)));
+        var basliklar = dolu[baslikSira].Hucreler.Select(h => h.Trim()).ToList();
         if (basliklar.All(string.IsNullOrWhiteSpace))
             throw new InvalidOperationException("İlk satırda sütun başlıkları bulunamadı.");
 
         var sonuc = new List<Satir>();
-        foreach (var (no, hucreler) in dolu.Skip(1))
+        foreach (var (no, hucreler) in dolu.Skip(baslikSira + 1))
         {
             var sozluk = new Dictionary<string, string>(StringComparer.Ordinal);
             for (var i = 0; i < basliklar.Count; i++)

@@ -164,6 +164,28 @@ public sealed class TopluAktarimTests(IsolatedPostgreSqlFixture fixture)
     }
 
     [Fact]
+    public async Task Baska_programdan_ust_basliklari_olan_cari_listesi_aktarilir()
+    {
+        var (db, sirket, oturum, _) = await OrtamAsync();
+        await using var _ = db;
+        var ek = Random.Shared.Next(100000, 999999);
+        // Eski programın raporu: üstte firma adı ve rapor tarihi, sonra başlık satırı.
+        var csv = "Deneme Ticaret Ltd. Şti.;;" + "\r\n" + "Cari Hesap Listesi;Tarih: 01.11.2026;" + "\r\n" + ";;" + "\r\n" +
+                  "Cari Adı;Telefon;Bakiye" + "\r\n" + $"Eski Müşteri {ek};02125550000;1.500,00" + "\r\n";
+        var dosya = Path.Combine(Path.GetTempPath(), $"cari-{Guid.NewGuid():N}.csv");
+        await File.WriteAllTextAsync(dosya, csv, new UTF8Encoding(true));
+        try
+        {
+            var servis = new TopluAktarimServisi(db, oturum);
+            var onizleme = servis.Onizle(AktarimTuru.Cari, dosya);
+            var satir = Assert.Single(onizleme);
+            Assert.True(satir.Gecerli, satir.Hata);
+            Assert.Equal($"Eski Müşteri {ek}", satir.Ad);
+        }
+        finally { File.Delete(dosya); }
+    }
+
+    [Fact]
     public async Task Cari_listesi_acilis_bakiyesiyle_aktarilir_hatali_satirlar_atlanir()
     {
         var (db, sirket, oturum, _) = await OrtamAsync();

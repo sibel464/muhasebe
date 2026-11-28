@@ -81,14 +81,14 @@ public class TopluAktarimServisi : ITopluAktarimServisi
     public IReadOnlyList<AktarimSatiri> Onizle(AktarimTuru tur, string dosyaYolu)
     {
         Yetki(tur);
-        var satirlar = TabloOkuyucu.Oku(dosyaYolu);
+        var satirlar = TabloOkuyucu.Oku(dosyaYolu, BaslikMi(tur));
         return tur == AktarimTuru.Cari ? CariHazirla(satirlar).Select(x => x.Satir).ToList() : UrunHazirla(satirlar).Select(x => x.Satir).ToList();
     }
 
     public async Task<IReadOnlyList<AktarimSonucu>> AktarAsync(AktarimTuru tur, string dosyaYolu, DateTime acilisTarihi, CancellationToken cancellationToken = default)
     {
         Yetki(tur);
-        var satirlar = TabloOkuyucu.Oku(dosyaYolu);
+        var satirlar = TabloOkuyucu.Oku(dosyaYolu, BaslikMi(tur));
         var sonuclar = new List<AktarimSonucu>();
         if (tur == AktarimTuru.Cari)
         {
@@ -337,6 +337,13 @@ public class TopluAktarimServisi : ITopluAktarimServisi
                 harita[alan] = baslik;
         }
         return harita;
+    }
+
+    // Başlık satırı: en az iki hücresi bu aktarımın tanıdığı sütun adlarından olan ilk satır.
+    private static Func<IReadOnlyList<string>, bool> BaslikMi(AktarimTuru tur)
+    {
+        var adlar = (tur == AktarimTuru.Cari ? CariSutunlari : UrunSutunlari).Values.SelectMany(x => x).ToHashSet();
+        return hucreler => hucreler.Count(h => adlar.Contains(Normal(h))) >= 2;
     }
 
     // "Vergi Dairesi" → "vergidairesi", "Ünvanı" → "unvani", "E-posta" → "eposta".
