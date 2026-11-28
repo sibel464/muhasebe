@@ -20,7 +20,7 @@ public class NavigasyonServisi
     public Func<string, string?>? SayfaEngeli { get; set; }
 
     /// <summary>Yetki yüzünden açılmayan sayfanın gerekçesi (ekranda gösterilir).</summary>
-    public event Action<string>? SayfaReddedildi;
+    public Action<string>? SayfaReddedildi { get; set; }
 
     public TemelGorunumModeli? MevcutGorunumModeli
     {

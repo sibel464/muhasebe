@@ -151,8 +151,6 @@ public class AnaGorunumModeli : TemelGorunumModeli
     {
         _eBelgeServisi = eBelgeServisi;
         _navigasyon = navigasyon;
-        _navigasyon.SayfaEngeli = sayfa => Masaustu.Yardimcilar.SayfaYetkileri.Engel(sayfa, _kullaniciServisi.YetkiliMi);
-        _navigasyon.SayfaReddedildi += mesaj => System.Windows.MessageBox.Show(mesaj, "Yetki", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         _urunServisi = urunServisi;
         _cariServisi = cariServisi;
         _cariTipiServisi = cariTipiServisi;
@@ -162,6 +160,8 @@ public class AnaGorunumModeli : TemelGorunumModeli
         _irsaliyeServisi = irsaliyeServisi;
         _cariHareketServisi = cariHareketServisi;
         _kullaniciServisi = kullaniciServisi;
+        _navigasyon.SayfaEngeli = sayfa => Masaustu.Yardimcilar.SayfaYetkileri.Engel(sayfa, _kullaniciServisi.YetkiliMi);
+        _navigasyon.SayfaReddedildi = mesaj => System.Windows.MessageBox.Show(mesaj, "Yetki", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
         _kasaServisi = kasaServisi;
         _bankaServisi = bankaServisi;
         _depoServisi = depoServisi;
