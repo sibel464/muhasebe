@@ -1,6 +1,6 @@
-# Veri İşleme Eki (KVKK md. 12) — TASLAK
+# Veri İşleme Eki (KVKK md. 12)
 
-> Hukukçu onayı gerekir. Yalnız uzaktan destek, veri aktarımı ya da kurulum sırasında satıcının müşteri verisine
+> Yalnız uzaktan destek, veri aktarımı ya da kurulum sırasında satıcının müşteri verisine
 > eriştiği durumlar içindir. Program verileri müşterinin kendi bilgisayarında tutar; satıcı olağan durumda veri işlemez.
 
 **Veri Sorumlusu:** [Müşteri ünvanı] — **Veri İşleyen:** [Satıcı ünvanı]
@@ -12,13 +12,13 @@
    iletişim, ücret ve banka bilgileri.
 3. **Yöntem.** Erişim yalnız Veri Sorumlusu'nun başlattığı ve izlediği uzaktan bağlantı oturumunda ya da Veri
    Sorumlusu'nun teslim ettiği yedek dosyası üzerinde yapılır. Yedek dosyaları şifreli ortamda taşınır, iş bitince
-   en geç [7] gün içinde silinir ve silindiği yazılı bildirilir.
+   en geç 7 gün içinde silinir ve silindiği yazılı bildirilir.
 4. **Gizlilik.** Veri İşleyen, verilere erişen çalışanlarına gizlilik yükümlülüğü yükler; verileri üçüncü kişilere
    aktarmaz, yurt dışına aktarmaz, kendi amaçları için kullanmaz.
 5. **Güvenlik.** Veri İşleyen KVKK md. 12'deki idari ve teknik tedbirleri alır (erişim yetkisi, şifreli saklama,
    güncel antivirüs, işlem kaydı).
 6. **İhlal bildirimi.** Veri İşleyen, verilerin yetkisiz kişilerce elde edildiğini öğrenirse Veri Sorumlusu'na
-   gecikmeksizin, en geç [24] saat içinde bildirir.
+   gecikmeksizin, en geç 24 saat içinde bildirir.
 7. **Denetim.** Veri Sorumlusu makul bildirimle bu ekin uygulanmasını denetleyebilir.
 8. **Süre.** Bu ek, ana sözleşme süresince geçerlidir; sona ermede Veri İşleyen elindeki tüm verileri siler.
 
