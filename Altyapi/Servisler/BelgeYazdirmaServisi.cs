@@ -377,6 +377,14 @@ public class BelgeYazdirmaServisi : IBelgeYazdirmaServisi
         return await DosyayaKaydetVeAcAsync(html, null, "Siparis_" + siparis.SiparisNo.Replace(" ", "_").Replace("/", "_") + ".html");
     }
 
+    // Ekstrede bakiye eksi işaretle değil yönüyle yazılır: üstteki "Güncel Bakiye 16,00 (Alacaklı)" ile
+    // alttaki "SON BAKİYE -16,00" aynı tutarı iki farklı biçimde gösteriyor, müşteriyi şaşırtıyordu.
+    internal static string EkstreBakiyeYazisi(decimal bakiye, bool kisa)
+    {
+        var yon = bakiye > 0 ? (kisa ? " (B)" : " (Borçlu)") : bakiye < 0 ? (kisa ? " (A)" : " (Alacaklı)") : "";
+        return Math.Abs(bakiye).ToString("N2") + " ₺" + yon;
+    }
+
     public string CariEkstreHtmlUret(CariKart cari, List<CariHareket> hareketler, DateTime? baslangic = null, DateTime? bitis = null, FirmaBilgisi? firma = null)
     {
         var f = firma ?? _firmaBilgisi;
@@ -414,7 +422,7 @@ public class BelgeYazdirmaServisi : IBelgeYazdirmaServisi
             sb.AppendLine("<td>" + H(string.IsNullOrWhiteSpace(h.BelgeNo) ? "-" : h.BelgeNo) + "</td>");
             sb.AppendLine("<td class='text-right'>" + (h.Borc > 0 ? h.Borc.ToString("N2") : "-") + "</td>");
             sb.AppendLine("<td class='text-right'>" + (h.Alacak > 0 ? h.Alacak.ToString("N2") : "-") + "</td>");
-            sb.AppendLine("<td class='text-right'><strong>" + kumuBakiye.ToString("N2") + " ₺</strong></td>");
+            sb.AppendLine("<td class='text-right'><strong>" + EkstreBakiyeYazisi(kumuBakiye, kisa: true) + "</strong></td>");
             sb.AppendLine("</tr>");
         }
         sb.AppendLine("</tbody></table>");
@@ -423,7 +431,7 @@ public class BelgeYazdirmaServisi : IBelgeYazdirmaServisi
         sb.AppendLine("<table class='totals-table'>");
         sb.AppendLine("<tr><td>Toplam Borç:</td><td class='text-right'>" + hareketler.Sum(x => x.Borc).ToString("N2") + " ₺</td></tr>");
         sb.AppendLine("<tr><td>Toplam Alacak:</td><td class='text-right'>" + hareketler.Sum(x => x.Alacak).ToString("N2") + " ₺</td></tr>");
-        sb.AppendLine("<tr class='grand-total'><td>SON BAKİYE:</td><td class='text-right'>" + kumuBakiye.ToString("N2") + " ₺</td></tr>");
+        sb.AppendLine("<tr class='grand-total'><td>SON BAKİYE:</td><td class='text-right'>" + EkstreBakiyeYazisi(kumuBakiye, kisa: false) + "</td></tr>");
         sb.AppendLine("</table>");
 
         sb.AppendLine("<div class='footer-note'>Bu ekstre ticari kayıtlarımıza göre düzenlenmiştir. Mutabakatsızlık halinde lütfen 7 gün içinde bildiriniz.<br><small>" + H(f.FirmaUnvani) + (string.IsNullOrWhiteSpace(f.Telefon) ? "" : " | " + H(f.Telefon)) + "</small></div>");

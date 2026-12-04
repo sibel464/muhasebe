@@ -64,4 +64,22 @@ public sealed class BelgeYazdirmaFirmaKunyesiTests
         Assert.Contains("Mersis No: 0123456789000015", html);
         Assert.Contains("Fatura notu", html);
     }
+
+    [Fact]
+    public void Cari_ekstresinde_bakiye_eksi_isaretle_degil_yonuyle_yazilir()
+    {
+        var cari = new CariKart { Unvan = "Müşteri", Kod = "C1", Borc = 100, Alacak = 116 };
+        var hareketler = new List<CariHareket>
+        {
+            new() { Id = 1, Tarih = DateTime.Today.AddDays(-2), HareketTuru = CariHareketTuru.SatisFaturasi, Borc = 100 },
+            new() { Id = 2, Tarih = DateTime.Today, HareketTuru = CariHareketTuru.Tahsilat, Alacak = 116 }
+        };
+        var html = new BelgeYazdirmaServisi().CariEkstreHtmlUret(cari, hareketler, firma: BelgeYazdirmaServisi.FirmaBilgisiOlustur(Ayar, null, true));
+
+        Assert.Contains("16,00 ₺ (Alacaklı)", html);
+        Assert.Contains("100,00 ₺ (B)", html);
+        Assert.Contains("16,00 ₺ (A)", html);
+        Assert.Contains("<td>SON BAKİYE:</td><td class='text-right'>16,00 ₺ (Alacaklı)</td>", html);
+        Assert.DoesNotContain("-16,00", html);
+    }
 }
